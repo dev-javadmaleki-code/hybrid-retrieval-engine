@@ -402,6 +402,34 @@ Contract details worth knowing:
 - No network I/O, no timers, no threads anywhere in `src/` — the library is safe to embed in
   servers, CLIs, edge functions, and tests alike.
 
+## LangChain.js adapters (optional)
+
+The engine ships as LangChain building blocks via a subpath export:
+
+```bash
+npm install hybrid-retrieval-engine @langchain/core   # peer dependency, optional
+```
+
+```ts
+import { HybridEngine, HashingEmbedder } from 'hybrid-retrieval-engine'
+import { HybridRetriever, HybridEmbeddings } from 'hybrid-retrieval-engine/langchain'
+
+const engine = new HybridEngine({ embed: new HashingEmbedder() })
+await engine.upsert(docs)
+
+const retriever = new HybridRetriever({ engine, k: 4, mode: 'hybrid' })
+const embeddings = new HybridEmbeddings({ embedding: new HashingEmbedder() })
+
+// standard RAG chain: { context: retriever | format, question } | model
+```
+
+`HybridRetriever` maps each hit to a LangChain `Document` (`pageContent` +
+`metadata` carrying `id`, `score`, `sources`, `snippet`); `HybridEmbeddings`
+delegates to any `EmbeddingFunction`, so the hashing embedder's determinism
+carries over. The adapters are **optional**: `@langchain/core` is an optional
+peer dependency — the core package stays dependency-free. Tested (9 cases)
+against real `@langchain/core` interfaces.
+
 ## Documentation
 
 | Document                                     | Contents                                                                                         |

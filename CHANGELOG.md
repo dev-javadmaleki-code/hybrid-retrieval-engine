@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Optional LangChain.js adapters (`hybrid-retrieval-engine/langchain`
+  subpath export): `HybridRetriever` (BaseRetriever — engine hits mapped to
+  LangChain documents with id/score/sources/snippet metadata, mode and
+  filter options) and `HybridEmbeddings` (Embeddings — delegates to any
+  EmbeddingFunction). `@langchain/core` is an optional peer dependency;
+  9 adapter tests run against the real interfaces.
+
+### Added
+
 - `docs/` engineering documentation set: ARCHITECTURE (two-layer system
   overview with Mermaid diagrams, storage layout, determinism), DECISIONS
   (13-entry numbered decision log), TESTING (policy, suite inventory,
