@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `docs/` engineering documentation set: ARCHITECTURE (two-layer system
+  overview with Mermaid diagrams, storage layout, determinism), DECISIONS
+  (13-entry numbered decision log), TESTING (policy, suite inventory,
+  invariants), BENCHMARKS (measured results), SECURITY (threat model),
+  RESEARCH (grounding for RRF, Okapi BM25, parent-child retrieval).
+- `benchmarks/run.mjs` — tinybench suite over the public API (BM25 build /
+  indexed search vs linear-scan baseline, engine modes, metadata filter,
+  RRF fusion, tokenizer) with an `npm run bench` script; measured results
+  recorded in docs/BENCHMARKS.md.
+- README: Mermaid architecture diagram, documentation index, benchmark
+  numbers and reproduce commands.
+
 ### Fixed
 
 - CLI was unusable end to end: `node:util parseArgs` only accepts `string`/`boolean`

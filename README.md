@@ -193,6 +193,29 @@ and covered by `tests/unit/cli.test.ts`.
 
 ## Architecture
 
+```mermaid
+flowchart TB
+    U["upsert(docs)"] --> HE["HybridEngine"]
+    HE --> ST["DocumentStore<br/>InMemoryStore / SQLiteStore (node:sqlite, lazy)"]
+    HE --> BM25I["BM25Index.add(all)"]
+    HE --> EMB["embed(all.texts)"]
+    Q["search(query, opts)"] --> PL["pipeline:<br/>tokenize → filter → BM25 + vector → RRF fuse"]
+    PL --> HITS["SearchHit[]<br/>score, sources, snippet, telemetry"]
+
+    subgraph CORE["Retrieval core (powers the CLI bin)"]
+        direction LR
+        PARSE["parseText / parseMarkdown / parsePdf"] --> CHUNK["chunkDocument<br/>(parent–child, tiling invariants)"]
+        CHUNK --> CACHE["embedding cache<br/>(content-hash keys)"]
+        CACHE --> SQL["SqliteStore<br/>postings + vectors + filters"]
+    end
+
+    CLI["hybrid-retrieval CLI<br/>index / search / status"] --> CORE
+```
+
+Two layers: the public library API (`HybridEngine` & co., this diagram) and the retrieval core (ingestion → chunking → embedding → SQLite → explained search) that powers the CLI. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full module map and dependency rules.
+
+ASCII sketch of the library engine:
+
 ```
                  upsert(docs)
                       │
@@ -363,7 +386,10 @@ Contract details worth knowing:
 - **Search** is O(query terms × matching postings) for the BM25 stage plus O(N·d) for the
   cosine stage (N = documents, d = vector dimensions). On a 10k-document corpus with the
   default 256-dim hasher, hybrid queries run in single-digit milliseconds; the lexical stage
-  alone is effectively constant in corpus size for selective queries.
+  alone is effectively constant in corpus size for selective queries. Measured numbers for a
+  1,000-document synthetic corpus (BM25 search ≈ 12.3k ops/s, hybrid ≈ 0.9k ops/s, RRF
+  fusion of two 1,000-entry lists ≈ 23k ops/s) and the reproduce commands live in
+  [docs/BENCHMARKS.md](docs/BENCHMARKS.md) — `npm run bench`.
 - **Upsert** rebuilds both indexes from the store: O(total tokens) for BM25 reindexing and one
   batched `embed` call for the whole corpus (or one call per custom-embedder batching policy).
   This is the deliberate simplicity/performance trade-off of v0.1: it keeps idf statistics and
@@ -375,6 +401,17 @@ Contract details worth knowing:
   index-lookup statements. `:memory:` databases have no disk I/O at all.
 - No network I/O, no timers, no threads anywhere in `src/` — the library is safe to embed in
   servers, CLIs, edge functions, and tests alike.
+
+## Documentation
+
+| Document                                     | Contents                                                                                         |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Two-layer system overview with Mermaid diagrams, module boundaries, storage layout, determinism  |
+| [docs/DECISIONS.md](docs/DECISIONS.md)       | Numbered engineering decision log (fusion defaults, chunking invariants, PDF handling, bundling) |
+| [docs/TESTING.md](docs/TESTING.md)           | Test policy, suite inventory, invariants under test, coverage gates                              |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md)     | Measured throughput results and how to reproduce them                                            |
+| [docs/SECURITY.md](docs/SECURITY.md)         | Threat model: filter SQL construction, network egress, untrusted PDFs, DoS bounds                |
+| [docs/RESEARCH.md](docs/RESEARCH.md)         | Research notes grounding RRF, Okapi BM25, parent–child retrieval, float32 embeddings             |
 
 ## Roadmap
 
