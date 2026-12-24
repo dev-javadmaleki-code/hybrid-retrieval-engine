@@ -67,12 +67,25 @@ export interface ChunkerOptions {
   countTokens: (content: string) => number
 }
 
-/** Validate and resolve a partial chunking config against defaults. */
+/**
+ * Validate and resolve a partial chunking config against defaults.
+ *
+ * `chunkOverlap` scales with `chunkSize` when only the size is overridden:
+ * the default overlap (120 at the default size of 1000) is capped at
+ * `floor(chunkSize / 8)` so that a smaller requested size never collides with
+ * the default overlap. An explicitly provided overlap is validated strictly.
+ */
 export function resolveChunkingConfig(
-  partial: Partial<ChunkingConfig> | undefined
+  partial: Partial<ChunkingConfig> | undefined = {}
 ): ChunkingConfig {
-  const config = { ...DEFAULT_CHUNKING, ...partial }
-  const { chunkSize, chunkOverlap, maxParentChars } = config
+  const chunkSize = partial.chunkSize ?? DEFAULT_CHUNKING.chunkSize
+  const config = {
+    ...DEFAULT_CHUNKING,
+    ...partial,
+    chunkOverlap:
+      partial.chunkOverlap ?? Math.min(DEFAULT_CHUNKING.chunkOverlap, Math.floor(chunkSize / 8)),
+  }
+  const { chunkOverlap, maxParentChars } = config
   if (!Number.isInteger(chunkSize) || chunkSize < 16) {
     throw new ConfigurationError('chunkSize must be an integer >= 16', { chunkSize })
   }

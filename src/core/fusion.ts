@@ -130,6 +130,11 @@ export function reciprocalRankFusion(
  * `score(d) = w_lex · norm_lex(d) + w_vec · norm_vec(d)`, weights scaled to
  * sum to 1. Both lists participate with their normalized scores; a chunk in
  * only one list gets 0 from the other.
+ *
+ * A candidate that appears **only** in lists whose weight is exactly 0 is
+ * dropped: its fused score is 0 by construction (no measurement of its own),
+ * so keeping it would only add noise. With an extreme weight the result is
+ * exactly the contributing system's own ranking.
  */
 export function weightedFusion(
   lexical: readonly FusionInput[],
@@ -160,7 +165,10 @@ export function weightedFusion(
   const vecMap = new Map(vecNorm.map((e) => [e.chunkId, e] as const))
   const vecRank = new Map(vecNorm.map((e, i) => [e.chunkId, i + 1] as const))
 
-  const chunkIds = new Set<string>([...lexMap.keys(), ...vecMap.keys()])
+  const chunkIds = new Set<string>([
+    ...(wLex > 0 ? lexMap.keys() : []),
+    ...(wVec > 0 ? vecMap.keys() : []),
+  ])
   const fused: FusedCandidate[] = []
   for (const chunkId of chunkIds) {
     const lex = lexMap.get(chunkId)

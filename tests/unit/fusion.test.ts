@@ -48,12 +48,12 @@ describe('reciprocalRankFusion', () => {
 
   it('ranks a chunk found by both systems above a chunk found by one', () => {
     const fused = reciprocalRankFusion(lex, vec, { k: 60 })
-    // 'b' appears rank 2 in both lists; 'a' rank 1 + rank 3. a: 1/61+1/63 vs
-    // b: 1/62+1/61 → a wins. 'd' (single list, rank 2) must lose to both.
+    // 'b' appears rank 2 in both lists; 'a' rank 1 + rank 3. b: 1/62+1/61 vs
+    // a: 1/61+1/63 → b wins. 'd' (single list, rank 2) must lose to both.
     const ids = fused.map((f) => f.chunkId)
     expect(ids.indexOf('a')).toBeLessThan(ids.indexOf('d'))
     expect(ids.indexOf('b')).toBeLessThan(ids.indexOf('d'))
-    expect(fused[0]?.chunkId).toBe('a')
+    expect(fused[0]?.chunkId).toBe('b')
   })
 
   it('handles empty lists', () => {
@@ -138,7 +138,7 @@ describe('weightedFusion', () => {
     const onlyLexical = weightedFusion(lex, vec, { lexicalWeight: 1, vectorWeight: 0 })
     expect(onlyLexical.map((f) => f.chunkId)).toEqual(['a', 'b', 'c'])
     const onlyVector = weightedFusion(lex, vec, { lexicalWeight: 0, vectorWeight: 1 })
-    expect(onlyVector.map((f) => f.chunkId)).toEqual(['b', 'd', 'a', 'c'])
+    expect(onlyVector.map((f) => f.chunkId)).toEqual(['b', 'd', 'a'])
   })
 
   it('rejects invalid weights', () => {
@@ -159,7 +159,9 @@ describe('weightedFusion', () => {
 
   it('handles empty lists', () => {
     expect(weightedFusion([], [], {})).toEqual([])
-    expect(weightedFusion([], vec, {})).toEqual(reciprocalRankFusion([], vec, {}).map((f) => f.chunkId))
+    expect(weightedFusion([], vec, {}).map((f) => f.chunkId)).toEqual(
+      reciprocalRankFusion([], vec, {}).map((f) => f.chunkId)
+    )
   })
 })
 
@@ -167,7 +169,7 @@ describe('fuse', () => {
   it('dispatches by strategy kind', () => {
     const rrf = fuse({ kind: 'rrf', k: 60 }, lex, vec)
     const weighted = fuse({ kind: 'weighted', lexicalWeight: 1, vectorWeight: 0 }, lex, vec)
-    expect(rrf[0]?.chunkId).toBe('a')
+    expect(rrf[0]?.chunkId).toBe('b')
     expect(weighted.map((f) => f.chunkId)).toEqual(['a', 'b', 'c'])
   })
 })

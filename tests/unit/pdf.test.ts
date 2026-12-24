@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { IngestionError, PdfDependencyMissingError } from '../../src/core/errors.js'
+import { IngestionError } from '../../src/core/errors.js'
 import { parsePdf } from '../../src/adapters/pdf.js'
 import { minimalPdf } from '../fixtures/fixtures.js'
 
@@ -44,9 +44,7 @@ describe('parsePdf (real pdf-parse, offline fixture)', () => {
   })
 
   it('rejects non-Uint8Array content with a useful error', async () => {
-    await expect(parsePdf('not bytes' as unknown as Uint8Array)).rejects.toThrow(
-      /Uint8Array/
-    )
+    await expect(parsePdf('not bytes' as unknown as Uint8Array)).rejects.toThrow(/Uint8Array/)
   })
 
   it('produces a deterministic result for identical bytes', async () => {
@@ -59,18 +57,24 @@ describe('parsePdf (real pdf-parse, offline fixture)', () => {
 })
 
 describe('parsePdf module-shape handling (mocked module)', () => {
+  // After vi.resetModules() the dynamic imports below share ONE fresh module
+  // graph; the error classes must be re-imported from that same graph for
+  // instanceof checks to hold (a static import binds the previous graph's
+  // class identity).
   it('throws PdfDependencyMissingError when the module cannot be imported', async () => {
     vi.resetModules()
     vi.doMock('pdf-parse', () => {
       throw new Error("Cannot find module 'pdf-parse'")
     })
     const { parsePdf: mocked } = await import('../../src/adapters/pdf.js')
-    await expect(mocked(minimalPdf(['x']))).rejects.toBeInstanceOf(PdfDependencyMissingError)
+    const { PdfDependencyMissingError: Missing } = await import('../../src/core/errors.js')
+    type MissingError = InstanceType<typeof Missing>
+    await expect(mocked(minimalPdf(['x']))).rejects.toBeInstanceOf(Missing)
     try {
       await mocked(minimalPdf(['x']))
     } catch (error) {
-      expect((error as PdfDependencyMissingError).code).toBe('PDF_DEPENDENCY_MISSING')
-      expect((error as PdfDependencyMissingError).message).toContain('npm install pdf-parse')
+      expect((error as MissingError).code).toBe('PDF_DEPENDENCY_MISSING')
+      expect((error as MissingError).message).toContain('npm install pdf-parse')
     }
     vi.doUnmock('pdf-parse')
   })
@@ -79,8 +83,7 @@ describe('parsePdf module-shape handling (mocked module)', () => {
     vi.resetModules()
     vi.doMock('pdf-parse', () => {
       // v1 shape: default export is a function.
-      const fn = (data: Uint8Array) =>
-        Promise.resolve({ text: 'v1 extracted text', numpages: 1 })
+      const fn = (_data: Uint8Array) => Promise.resolve({ text: 'v1 extracted text', numpages: 1 })
       return { default: fn }
     })
     const { parsePdf: mocked } = await import('../../src/adapters/pdf.js')

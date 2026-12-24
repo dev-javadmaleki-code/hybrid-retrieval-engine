@@ -5,6 +5,46 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- CLI was unusable end to end: `node:util parseArgs` only accepts `string`/`boolean`
+  option types, but the parser was configured with `number`/`array` — every `index` and
+  `search` invocation exited with a confusing usage error. Numbers are now parsed and
+  validated after `parseArgs`, repeatable options use `multiple: true`, and `--no-explain`
+  / `--no-embed` are accepted as documented (`parseArgs` has no `--no-` prefix support).
+- `pdf-parse` is now an actual dependency: the PDF adapter and its tests assumed the
+  package, but it was never listed, so every real-PDF parse failed with
+  `PdfDependencyMissingError` and `tsc` could not resolve the module.
+- The adapter no longer consumes the caller's `Uint8Array`: pdf.js transfers the buffer
+  to its worker, which detached it and made a second parse of the same bytes fail. A
+  private copy is parsed instead (idempotent ingestion).
+- Chunking default overlap no longer collides with a small `chunkSize`: overriding only
+  `chunkSize` (e.g. 60) used to throw `chunkOverlap must be smaller than chunkSize`
+  because the fixed default overlap was 120. The default overlap now scales with the
+  requested size (`min(120, floor(chunkSize / 8))`); explicit overlaps are validated
+  strictly as before.
+- Weighted fusion drops candidates that appear only in lists with weight exactly 0 —
+  their fused score is 0 by construction, so with an extreme weight the result is now
+  exactly the contributing system's ranking instead of appending zero-score noise.
+- Module-shape handling in the PDF adapter detects the pdf-parse v1 default-export
+  function again (an ESM namespace object is never a function itself), reading exports
+  defensively so strict test-double proxies cannot break shape detection.
+
+### Added
+
+- `hybrid-retrieval` bin: the CLI is now wired as a real executable (`dist/cli/main.js`,
+  built by esbuild in `npm run build`) with `index`/`search`/`status` subcommands,
+  markdown/PDF/text ingestion, metadata filters, fusion/rerank/granularity flags, JSON
+  output, and EPIPE-safe piping.
+- 41 additional vitest cases: full `HybridRetrievalEngine` integration suite (ingestion,
+  embedding cache, removal, search modes, filters, parent granularity, reranking,
+  debug/validation paths), CLI suite (usage, validation, round trip, exit codes),
+  core BM25 golden-value tests, and `parseText` tests — 279 cases in total, lifting
+  whole-tree coverage from ~50% to 88.8% statements / 81.0% branches / 92.7% functions
+  / 90.8% lines.
+
 ## [0.1.0] — 2026-12-23
 
 Initial release.

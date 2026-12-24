@@ -83,7 +83,7 @@ and cosine's top documents disagree, and the fused ranking surfaces both targets
 - **Snippets for free** — every hit carries the best ~24-token window of the document with
   query-term matches wrapped in `[[ ]]`, computed with a sliding window, no extra index pass.
 - **Deterministic and fully tested** — stable tie-breaking by document id everywhere;
-  139 vitest cases (unit, integration, property-based) with enforced coverage thresholds.
+  279 vitest cases (unit, integration, property-based) with enforced coverage thresholds.
 
 ## Installation
 
@@ -139,6 +139,34 @@ const hits = await engine.search('sqlite storage', {
   candidateMultiplier: 50, // BM25 retrieves k * 50 candidates before fusion
 })
 ```
+
+## Command line interface
+
+The package also ships a `hybrid-retrieval` bin (built with esbuild, zero extra install
+steps) for indexing files and searching a local database without writing code. The CLI is
+offline by design: it uses the deterministic mock embedder, never a network API.
+
+```console
+$ hybrid-retrieval index notes.md docs/*.txt --db retrieval.db
+Indexed 2 document(s): 5 chunk(s) (2 parent block(s)), 5 newly embedded, 0 cache hit(s), 1834 characters.
+
+$ hybrid-retrieval search "bm25 saturation" --db retrieval.db --top 3
+1. score=0.0323 notes.md [0..204]
+   ...
+2. score=0.0281 docs/glossary.txt [18..197]
+
+$ hybrid-retrieval status --db retrieval.db
+```
+
+Highlights: `.md` files ingest through the layout-aware markdown parser and `.pdf` files
+through `pdf-parse` (both fully offline); `--meta k=v` attaches filterable document
+metadata; `--filter '{"doc.tag":"api"}'` applies it at query time; `--fusion weighted`
+with `--lexical-weight`/`--vector-weight` selects the fusion strategy; `--rerank mock`
+enables the deterministic token-overlap reranker; `--parent` returns parent context
+blocks instead of matched chunks; `--json` produces machine-readable output and
+`--debug` prints per-stage timings and pipeline notes. Exit codes separate usage errors
+(2) from execution errors (1); the full option surface is in `hybrid-retrieval --help`
+and covered by `tests/unit/cli.test.ts`.
 
 ## Public API
 
@@ -328,7 +356,7 @@ Contract details worth knowing:
   graceful-failure path on runtimes without `node:sqlite`, so the same test files run on
   Node 20, 22, and 24.
 - **Coverage thresholds** enforced in CI: 85% statements, 80% branches, 85% functions, 85%
-  lines (measured: ~97/90/98/99).
+  lines (measured: 88.8/81.0/92.7/90.8 over the whole `src/` tree, including the CLI).
 
 ## Performance characteristics
 

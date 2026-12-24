@@ -22,14 +22,14 @@ import { parseArgs } from 'node:util'
 import { createMockEmbeddingProvider } from '../adapters/embeddings-mock.js'
 import { createMockReranker } from '../adapters/reranker-mock.js'
 import { createEngine, type HybridRetrievalEngine } from '../core/engine.js'
-import {
-  HybridRetrievalError,
-  type EngineConfig,
-  type IngestionSource,
-  type MetadataValue,
-  type SearchOptions,
-  type SourceKind,
-} from '../index.js'
+import { HybridRetrievalError } from '../core/errors.js'
+import type {
+  EngineConfig,
+  IngestionSource,
+  MetadataValue,
+  SearchOptions,
+  SourceKind,
+} from '../core/types.js'
 import packageJson from '../../package.json' with { type: 'json' }
 
 /** CLI output abstraction (injectable for tests). */
@@ -97,23 +97,47 @@ function parseArgv(
   args: readonly string[],
   optionSpec: Record<string, 'string' | 'number' | 'boolean' | 'array'>
 ): ParsedArgv {
+  // node:util parseArgs accepts only 'string' | 'boolean' option types
+  // (plus `multiple` for repeatable strings), so 'number' and 'array' are
+  // expressed through the primitive types and converted below.
+  const options: Record<string, { type: 'string' | 'boolean'; multiple?: boolean }> = {}
+  const numberKeys = new Set<string>()
+  for (const [name, kind] of Object.entries(optionSpec)) {
+    if (kind === 'number') {
+      options[name] = { type: 'string' }
+      numberKeys.add(name)
+    } else if (kind === 'array') {
+      options[name] = { type: 'string', multiple: true }
+    } else {
+      options[name] = { type: kind }
+    }
+  }
   try {
-    // The option map is dynamic per subcommand; parseArgs' literal types
-    // cannot express that shape, hence one deliberate cast — the values are
-    // then validated by strict parsing and explicit typeof checks below.
-    const options = Object.fromEntries(
-      Object.entries(optionSpec).map(([name, type]) => [name, { type }])
-    ) as unknown as Parameters<typeof parseArgs>[0] extends { options: infer O } ? O : never
     const parsed = parseArgs({
       args: [...args],
-      options,
+      // The option map is dynamic per subcommand; parseArgs' literal types
+      // cannot express that shape, hence one deliberate cast — the values are
+      // then validated by strict parsing and explicit typeof checks below.
+      options: options as unknown as NonNullable<Parameters<typeof parseArgs>[0]>['options'],
       allowPositionals: true,
     })
+    const values = parsed.values as ParsedArgv['values']
+    for (const key of numberKeys) {
+      const raw = values[key]
+      if (raw === undefined) continue
+      if (typeof raw !== 'string') continue
+      const numeric = Number(raw)
+      if (Number.isNaN(numeric)) {
+        throw new CliUsageError(`--${key} expects a number, got ${JSON.stringify(raw)}`)
+      }
+      values[key] = numeric
+    }
     return {
       positionals: parsed.positionals as string[],
-      values: parsed.values as ParsedArgv['values'],
+      values,
     }
   } catch (error) {
+    if (error instanceof CliUsageError) throw error
     throw new CliUsageError((error as Error).message)
   }
 }
@@ -177,6 +201,8 @@ async function runIndex(args: readonly string[], io: CliIo): Promise<number> {
     meta: 'array',
     title: 'string',
     json: 'boolean',
+    embed: 'boolean',
+    'no-embed': 'boolean',
   })
   const db = requiredString(parsed, 'db', io)
   if (db === null) return EXIT_USAGE
@@ -202,7 +228,7 @@ async function runIndex(args: readonly string[], io: CliIo): Promise<number> {
       ...numberOption(parsed, 'max-parent', { key: 'maxParentChars' }),
     },
     ...(embedding === 'mock' ? { embedding: createMockEmbeddingProvider() } : {}),
-    autoEmbed: parsed.values['embed'] !== false,
+    autoEmbed: parsed.values['no-embed'] !== true && parsed.values['embed'] !== false,
   }
 
   const engine = createEngine(config)
@@ -292,6 +318,7 @@ async function runSearch(args: readonly string[], io: CliIo): Promise<number> {
     'vector-weight': 'number',
     debug: 'boolean',
     explain: 'boolean',
+    'no-explain': 'boolean',
     parent: 'boolean',
     json: 'boolean',
   })
@@ -358,7 +385,7 @@ async function runSearch(args: readonly string[], io: CliIo): Promise<number> {
     fusion,
     ...(reranker !== undefined ? { reranker } : {}),
     ...(parsed.values['parent'] === true ? { granularity: 'parent' } : {}),
-    explain: parsed.values['explain'] !== false,
+    explain: parsed.values['no-explain'] !== true,
     debug: parsed.values['debug'] === true,
   }
 
@@ -543,6 +570,10 @@ function parseScalar(raw: string): MetadataValue {
 }
 
 async function main(): Promise<void> {
+  // Exiting a piped consumer (`… | head`) must not crash the CLI with EPIPE.
+  process.stdout?.on?.('error', (error: NodeJS.ErrnoException) => {
+    if (error.code === 'EPIPE') process.exit(0)
+  })
   process.exitCode = await runCli(process.argv.slice(2))
 }
 

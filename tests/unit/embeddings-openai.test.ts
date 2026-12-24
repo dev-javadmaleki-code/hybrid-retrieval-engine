@@ -11,7 +11,7 @@ import {
 function fakeFetch(
   handler: (url: string, init: RequestInit | undefined) => Response | Promise<Response>
 ): typeof fetch {
-  return ((input: RequestInfo | URL, init?: RequestInit) => {
+  return ((input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = String(input)
     return Promise.resolve(handler(url, init))
   }) as typeof fetch
@@ -23,7 +23,10 @@ function embeddingsResponse(data: Array<{ embedding: number[]; index: number }>)
 
 describe('createOpenAIEmbeddingProvider (offline, injected fetch)', () => {
   it('defaults to text-embedding-3-small @ 1536 dims', () => {
-    const provider = createOpenAIEmbeddingProvider({ apiKey: 'k', fetchImpl: fakeFetch(() => new Response()) })
+    const provider = createOpenAIEmbeddingProvider({
+      apiKey: 'k',
+      fetchImpl: fakeFetch(() => new Response()),
+    })
     expect(provider.id).toBe(`openai:${DEFAULT_OPENAI_MODEL}`)
     expect(provider.dim).toBe(DEFAULT_OPENAI_DIM)
   })
@@ -42,7 +45,9 @@ describe('createOpenAIEmbeddingProvider (offline, injected fetch)', () => {
         calls.push({
           url,
           body: JSON.parse(String(init?.body)) as Record<string, unknown>,
-          auth: init?.headers ? String((init.headers as Record<string, string>)['authorization']) : null,
+          auth: init?.headers
+            ? String((init.headers as Record<string, string>)['authorization'])
+            : null,
         })
         return embeddingsResponse([
           { embedding: [0.1, 0.2], index: 1 },
@@ -53,8 +58,17 @@ describe('createOpenAIEmbeddingProvider (offline, injected fetch)', () => {
     })
     const vectors = await provider.embed(['first', 'second'])
     expect(vectors.length).toBe(2)
-    expect(Array.from(vectors[0] ?? [])).toEqual([0.3, 0.4])
-    expect(Array.from(vectors[1] ?? [])).toEqual([0.1, 0.2])
+    // Vectors are Float32Array (documented storage format): compare with
+    // tolerance instead of exact float64 equality. Ordering by API index is
+    // the point of this test.
+    const first = Array.from(vectors[0] ?? [])
+    const second = Array.from(vectors[1] ?? [])
+    expect(first.length).toBe(2)
+    expect(second.length).toBe(2)
+    expect(first[0]).toBeCloseTo(0.3, 6)
+    expect(first[1]).toBeCloseTo(0.4, 6)
+    expect(second[0]).toBeCloseTo(0.1, 6)
+    expect(second[1]).toBeCloseTo(0.2, 6)
     expect(calls.length).toBe(1)
     expect(calls[0]?.url).toBe('https://api.openai.com/v1/embeddings')
     expect(calls[0]?.auth).toBe('Bearer secret-key')
@@ -71,9 +85,7 @@ describe('createOpenAIEmbeddingProvider (offline, injected fetch)', () => {
       fetchImpl: fakeFetch((_url, init) => {
         const body = JSON.parse(String(init?.body)) as { input: string[] }
         batchSizes.push(body.input.length)
-        return embeddingsResponse(
-          body.input.map((_, index) => ({ embedding: [1, 0], index }))
-        )
+        return embeddingsResponse(body.input.map((_, index) => ({ embedding: [1, 0], index })))
       }),
     })
     const vectors = await provider.embed(['a', 'b', 'c', 'd', 'e'])
@@ -116,7 +128,10 @@ describe('createOpenAIEmbeddingProvider (offline, injected fetch)', () => {
     const provider = createOpenAIEmbeddingProvider({
       apiKey: 'super-secret',
       fetchImpl: fakeFetch(
-        () => new Response(JSON.stringify({ error: { message: 'insufficient quota' } }), { status: 429 })
+        () =>
+          new Response(JSON.stringify({ error: { message: 'insufficient quota' } }), {
+            status: 429,
+          })
       ),
     })
     try {

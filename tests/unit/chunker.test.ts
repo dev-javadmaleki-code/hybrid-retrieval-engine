@@ -3,11 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { tokenize } from '../../src/core/tokenizer.js'
 import type { ParsedDocument } from '../../src/core/types.js'
 
-import {
-  chunkDocument,
-  DEFAULT_CHUNKING,
-  resolveChunkingConfig,
-} from '../../src/core/chunker.js'
+import { chunkDocument, DEFAULT_CHUNKING, resolveChunkingConfig } from '../../src/core/chunker.js'
 
 function docFromText(text: string): ParsedDocument {
   return {

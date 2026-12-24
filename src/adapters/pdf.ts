@@ -113,6 +113,17 @@ async function extractPages(content: Uint8Array): Promise<PdfPage[]> {
   }
 }
 
+/** Read a property from a module namespace without letting strict module
+ * proxies (used by test doubles) throw on unknown keys. Real namespaces
+ * return `undefined` for missing exports; some proxies throw — normalize both. */
+function prop<K extends string, T>(module: unknown, key: K): T | undefined {
+  try {
+    return (module as Record<K, T | undefined>)[key]
+  } catch {
+    return undefined
+  }
+}
+
 async function loadParser(
   content: Uint8Array
 ): Promise<{ getText(): Promise<{ pages: readonly PdfPage[] }>; destroy(): Promise<void> }> {
@@ -125,24 +136,42 @@ async function loadParser(
   }
 
   // v2: class export. Also guard against a function-with-named-class shape.
-  const candidate = pdfModule as Partial<PdfParseV2Module>
-  if (typeof candidate.PDFParse === 'function') {
-    const parser = new candidate.PDFParse({ data: content })
+  const pdfClass = prop<'PDFParse', PdfParseV2Module['PDFParse']>(pdfModule, 'PDFParse')
+  if (typeof pdfClass === 'function') {
+    // pdf.js transfers the buffer to its worker (detaching it), so parse a
+    // private copy — the caller's bytes stay valid for repeated parses.
+    const parser = new pdfClass({ data: content.slice() })
     return {
       getText: async () => parser.getText(),
       destroy: async () => parser.destroy(),
     }
   }
 
-  // v1: default export is a function. A root ESM import of v1 can execute
-  // debug code (its known quirk), so load the lib entry directly instead.
-  // The specifier is computed so TypeScript does not resolve it statically —
-  // only reachable when a v1-shaped module is installed.
-  if (typeof pdfModule === 'function') {
-    const v1Specifier = 'pdf-parse/lib/pdf-parse.js'
-    const lib = (await import(v1Specifier).catch(() => pdfModule)) as (
-      data: Uint8Array
-    ) => Promise<{ text: string; numpages?: number; numPages?: number }>
+  // v1: default export is a function. A root import of v1 can execute debug
+  // code (its known `!module.parent` quirk), so prefer the lib entry when it
+  // resolves; fall back to the namespace default export.
+  const defaultExport = prop<
+    'default',
+    (data: Uint8Array) => Promise<{
+      text: string
+      numpages?: number
+      numPages?: number
+    }>
+  >(pdfModule, 'default')
+  if (typeof defaultExport === 'function') {
+    let lib = defaultExport
+    // The specifier is computed so TypeScript does not resolve it statically —
+    // pdf-parse v2 has no lib entry, and only v1-shaped installs reach here.
+    const v1LibSpecifier = ['pdf-parse', 'lib', 'pdf-parse.js'].join('/')
+    try {
+      const libDefault = prop<'default', typeof defaultExport>(
+        await import(v1LibSpecifier),
+        'default'
+      )
+      if (typeof libDefault === 'function') lib = libDefault
+    } catch {
+      // no lib entry (e.g. pdf-parse v2 is installed) — use the root default
+    }
     const result = await lib(content)
     return {
       getText: async () => ({

@@ -28,7 +28,9 @@ describe('parseMarkdown', () => {
 
   it('ignores heading-like lines inside fenced code blocks', () => {
     const parsed = parseMarkdown(SAMPLE_MARKDOWN)
-    const fenced = parsed.sections.find((s) => s.headingPath.join('/') === 'Hybrid Retrieval/Vector Search')
+    const fenced = parsed.sections.find(
+      (s) => s.headingPath.join('/') === 'Hybrid Retrieval/Vector Search'
+    )
     expect(fenced?.content).toContain('// # not a heading')
     expect(fenced?.metadata['codeBlocks']).toBe(1)
     // Only the four real headings produced sections.
@@ -37,7 +39,9 @@ describe('parseMarkdown', () => {
 
   it('counts list items (bullet and ordered)', () => {
     const parsed = parseMarkdown(SAMPLE_MARKDOWN)
-    const fusion = parsed.sections.find((s) => s.headingPath.join('/') === 'Hybrid Retrieval/Fusion')
+    const fusion = parsed.sections.find(
+      (s) => s.headingPath.join('/') === 'Hybrid Retrieval/Fusion'
+    )
     expect(fusion?.metadata['listItems']).toBe(4)
   })
 
@@ -61,10 +65,13 @@ describe('parseMarkdown', () => {
   })
 
   it('handles documents without any headings', () => {
-    const parsed = parseMarkdown(SAMPLE_MARKDOWN_2.replace(/^# .*\n\n/, ''))
+    // strip every ATX heading line, leaving a headingless document
+    const headingless = SAMPLE_MARKDOWN_2.replace(/^#{1,6} .*\n/gm, '')
+    const parsed = parseMarkdown(headingless)
     expect(parsed.sections.length).toBe(1)
     expect(parsed.sections[0]?.charStart).toBe(0)
-    expect(parsed.sections[0]?.charEnd).toBeGreaterThan(0)
+    expect(parsed.sections[0]?.charEnd).toBe(headingless.length)
+    expect(parsed.sections[0]?.headingPath).toEqual([])
   })
 
   it('handles ~~~ fences and closing fences of the same marker only', () => {

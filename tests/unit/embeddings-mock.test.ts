@@ -55,11 +55,12 @@ describe('createMockEmbeddingProvider', () => {
 
   it('produces unit-length vectors (or zero for empty text)', async () => {
     const vectors = await provider.embed(['some words here', ''])
-    for (const vector of vectors) {
+    const nonEmpty = vectors[0]
+    expect(nonEmpty).toBeDefined()
+    if (nonEmpty !== undefined) {
       let norm = 0
-      for (let i = 0; i < vector.length; i++) norm += (vector[i] ?? 0) ** 2
-      norm = Math.sqrt(norm)
-      expect(norm).toBeCloseTo(1, 6)
+      for (let i = 0; i < nonEmpty.length; i++) norm += (nonEmpty[i] ?? 0) ** 2
+      expect(Math.sqrt(norm)).toBeCloseTo(1, 6)
     }
     const empty = vectors[1]
     expect(empty).toBeDefined()

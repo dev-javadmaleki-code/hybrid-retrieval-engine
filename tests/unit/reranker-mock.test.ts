@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { createMockReranker, jaccardOverlap, MOCK_RERANKER_ID } from '../../src/adapters/reranker-mock.js'
+import {
+  createMockReranker,
+  jaccardOverlap,
+  MOCK_RERANKER_ID,
+} from '../../src/adapters/reranker-mock.js'
 
 describe('jaccardOverlap', () => {
   it('computes intersection over union', () => {
@@ -27,7 +31,7 @@ describe('createMockReranker', () => {
       { chunkId: 'other', content: 'sqlite storage and caching layers' },
     ])
     const byId = new Map(scored.map((s) => [s.chunkId, s.score]))
-    expect(byId.get('relevant')).toBeGreaterThan((byId.get('other') ?? 0))
+    expect(byId.get('relevant')).toBeGreaterThan(byId.get('other') ?? 0)
     expect(byId.get('other')).toBe(0)
   })
 
