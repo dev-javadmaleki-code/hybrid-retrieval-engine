@@ -5,7 +5,7 @@
 [![CI](https://github.com/dev-javadmaleki-code/hybrid-retrieval-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/dev-javadmaleki-code/hybrid-retrieval-engine/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> Part of the [ai-engineering-portfolio](https://github.com/dev-javadmaleki-code/ai-engineering-portfolio) collection.
+> Part of the [llm-infra-stack](https://github.com/dev-javadmaleki-code/llm-infra-stack) collection.
 
 `hybrid-retrieval-engine` is a zero-runtime-dependency TypeScript library that gives RAG pipelines
 and local search tools what neither a keyword index nor an embedding index can give alone:
