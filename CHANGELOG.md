@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Property-based tests (fast-check, 6 properties): RRF matches the score
+  formula and is list-order invariant; BM25 term-frequency monotonicity and
+  determinism; hybrid engine search determinism with documented SearchHit
+  shape (the test categories the portfolio's testing standard requires).
+- Contract tests (8 cases) for the public API surface: exports, RRF input
+  validation, upsert semantics, tokenizer Token shape, HashingEmbedder
+  determinism, engine search result shape.
+- Runnable offline examples/ (quick-start: BM25-only, all three hybrid
+  modes, standalone RRF) with an examples README.
+
+### Added
+
 - Optional LangChain.js adapters (`hybrid-retrieval-engine/langchain`
   subpath export): `HybridRetriever` (BaseRetriever — engine hits mapped to
   LangChain documents with id/score/sources/snippet metadata, mode and
